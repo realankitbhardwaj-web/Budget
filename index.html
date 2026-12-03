@@ -160,10 +160,11 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
       <button class="btn sm blue" id="addType">Add</button>
     </div>
     <label class="ck"><input type="checkbox" id="newDebt"> Ye karz / loan hai (net worth se minus hoga)</label>
-    <label for="hName">Naam</label>
-    <input id="hName" placeholder="Jaise HDFC Flexi Cap, TCS, SBI Savings" maxlength="40">
+    <label class="ck"><input type="checkbox" id="newInv"> Lagaya hua bhi track karna hai (MF / Stock jaise)</label>
+    <label for="hName">Naam (optional)</label>
+    <input id="hName" placeholder="Jaise SBI Savings, Paytm, HDFC Flexi Cap" maxlength="40">
     <div class="row">
-      <div><label for="hVal">Abhi ki value (₹)</label><input id="hVal" type="number" inputmode="decimal" min="0"></div>
+      <div><label for="hVal" id="hValL">Kitna paisa hai (₹)</label><input id="hVal" type="number" inputmode="decimal" min="0"></div>
       <div id="invBox"><label for="hInv">Lagaya hua (₹) optional</label><input id="hInv" type="number" inputmode="decimal" min="0"></div>
     </div>
     <button class="btn blue" id="hSave">Add karo</button>
@@ -208,6 +209,7 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
       S.exp.forEach(function(e){used[e.cat]=1});
       S.cats=S.cats.filter(function(c){return DEF.indexOf(c)<0||used[c]});S.catsV2=1;}
     if(!Array.isArray(S.types)){S.types=[];S.hold.forEach(function(h){if(!S.types.some(function(t){return t.n===h.type}))S.types.push({n:h.type,debt:h.type==="Karz"})});}
+    S.types.forEach(function(t){if(t.inv===undefined)t.inv=!t.debt&&/fund|stock|share|mf|etf|equity/i.test(t.n)});
     save();
   })();
   var d=new Date(),cur=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),editId=null;
@@ -231,7 +233,7 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
     var names=S.types.map(function(t){return t.n});
     if(names.indexOf(selType)<0)selType=names[0]||"";
     $("typeChips").innerHTML=names.length?S.types.map(function(t){return '<button class="chip blue'+(t.n===selType?' on':'')+'" data-t="'+esc(t.n)+'">'+esc(t.n)+(t.debt?' (karz)':'')+(typeEditing?'<i data-dt="'+esc(t.n)+'">×</i>':'')+'</button>'}).join(""):'<p class="empty">Pehle apni type banao.</p>';
-    $("typeEdit").textContent=typeEditing?"Done":"Edit";$("typeEdit").classList.toggle("hid",!names.length);
+    $("typeEdit").textContent=typeEditing?"Done":"Edit";$("typeEdit").classList.toggle("hid",!names.length);invShow();
   }
   function inr(n){return (n<0?"-":"")+"₹"+Math.round(Math.abs(n)).toLocaleString("en-IN")}
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -356,7 +358,7 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
     var t=e.target,id=t.getAttribute&&t.getAttribute("data-id");
     if(id){S.exp=S.exp.filter(function(x){return x.id!==id});save();render();}
   };
-  function invShow(){}
+  function invShow(){var t=tinfo(selType),on=!!(t&&t.inv);$("invBox").classList.toggle("hid",!on);$("hValL").textContent=on?"Abhi ki value (₹)":"Kitna paisa hai (₹)";}
   $("typeEdit").onclick=function(){typeEditing=!typeEditing;renderTypeChips();};
   $("typeChips").onclick=function(e){
     var t=e.target,dt=t.getAttribute("data-dt");
@@ -368,15 +370,15 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
   $("addType").onclick=function(){
     var n=$("newType").value.trim();if(!n)return;
     var ex=S.types.filter(function(x){return x.n.toLowerCase()===n.toLowerCase()})[0];
-    if(!ex){ex={n:n,debt:$("newDebt").checked};S.types.push(ex);}
-    selType=ex.n;$("newType").value="";$("newDebt").checked=false;save();renderTypeChips();renderNet();
+    if(!ex){ex={n:n,debt:$("newDebt").checked,inv:$("newInv").checked&&!$("newDebt").checked};S.types.push(ex);}
+    selType=ex.n;$("newType").value="";$("newDebt").checked=false;$("newInv").checked=false;save();renderTypeChips();renderNet();
   };
   function resetForm(){editId=null;$("hName").value="";$("hVal").value="";$("hInv").value="";$("fTitle").textContent="Holding add karo";$("hSave").textContent="Add karo";$("hCancel").classList.add("hid");invShow();}
   $("hCancel").onclick=resetForm;
   $("hSave").onclick=function(){
-    var n=$("hName").value.trim(),v=parseFloat($("hVal").value),i=parseFloat($("hInv").value)||0;
+    var n=$("hName").value.trim()||selType,v=parseFloat($("hVal").value),i=$("invBox").classList.contains("hid")?0:(parseFloat($("hInv").value)||0);
     if(!selType){$("newType").focus();return;}
-    if(!n||!(v>=0)){(n?$("hVal"):$("hName")).focus();return;}
+    if(!(v>=0)){$("hVal").focus();return;}
     var o={type:selType,name:n,val:v,inv:i,d:"Update: "+today()};
     if(editId){S.hold=S.hold.map(function(h){return h.id===editId?Object.assign({id:editId},o):h});}
     else{o.id=Date.now()+"";S.hold.push(o);}
