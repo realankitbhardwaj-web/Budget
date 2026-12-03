@@ -78,6 +78,16 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
 .dleg div{display:flex;justify-content:space-between;gap:6px;padding:2px 0}
 .dleg span:first-child:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
 .fin{margin-bottom:12px}.fin .t{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}.fin small{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}
+.chip{border:1px solid var(--line);background:#f7f9fc;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
+.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.chip.blue.on{background:var(--blue);border-color:var(--blue)}
+.chip i{font-style:normal;margin-left:8px;color:#e11d48;font-weight:800}
+.chip.on i{color:#fecdd3}
+.lh{display:flex;justify-content:space-between;align-items:flex-end}
+.lh .link{padding:0 0 4px}
+.ck{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:14px;color:var(--ink)}
+.ck input{width:auto}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 </style>
 </head>
@@ -111,11 +121,12 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
     <h2>Kharcha add karo</h2>
     <label for="amt">Amount (₹)</label>
     <input id="amt" type="number" inputmode="decimal" min="0" placeholder="0">
-    <label for="cat">Category</label>
-    <select id="cat"></select>
-    <button class="ghost" id="newCatBtn">+ Nayi category banao</button>
-    <div class="row hid" id="newCatRow" style="margin-top:8px">
-      <input id="newCat" placeholder="Category ka naam" maxlength="24">
+    <label for="eDate">Date</label>
+    <input id="eDate" type="date">
+    <div class="lh"><label>Category</label><button class="link" id="catEdit">Edit</button></div>
+    <div class="chips" id="catChips"></div>
+    <div class="row" id="newCatRow">
+      <input id="newCat" placeholder="Nayi category ka naam" maxlength="24">
       <button class="btn sm" id="addCat">Add</button>
     </div>
     <label for="note">Note (optional)</label>
@@ -142,15 +153,18 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
 
   <div class="card">
     <h2 id="fTitle">Holding add karo</h2>
-    <label for="hType">Type</label>
-    <select id="hType">
-      <option>Mutual Fund</option><option>Stock</option><option>Savings Account</option><option>Karz</option>
-    </select>
+    <div class="lh"><label>Type</label><button class="link" id="typeEdit">Edit</button></div>
+    <div class="chips" id="typeChips"></div>
+    <div class="row">
+      <input id="newType" placeholder="Nayi type (jaise Mutual Fund, Gold, FD)" maxlength="24">
+      <button class="btn sm blue" id="addType">Add</button>
+    </div>
+    <label class="ck"><input type="checkbox" id="newDebt"> Ye karz / loan hai (net worth se minus hoga)</label>
     <label for="hName">Naam</label>
     <input id="hName" placeholder="Jaise HDFC Flexi Cap, TCS, SBI Savings" maxlength="40">
     <div class="row">
       <div><label for="hVal">Abhi ki value (₹)</label><input id="hVal" type="number" inputmode="decimal" min="0"></div>
-      <div id="invBox"><label for="hInv">Lagaya hua (₹)</label><input id="hInv" type="number" inputmode="decimal" min="0"></div>
+      <div id="invBox"><label for="hInv">Lagaya hua (₹) optional</label><input id="hInv" type="number" inputmode="decimal" min="0"></div>
     </div>
     <button class="btn blue" id="hSave">Add karo</button>
     <button class="link hid" id="hCancel">Edit cancel karo</button>
@@ -186,14 +200,39 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
 <script>
 (function(){
   var KEY="mera-budget-v1";
-  var S={salaries:{},cats:["Ration","Kiraya","Bijli/Paani","Petrol/Travel","Bachche/Padhai","Dawai","Bahar ka khana","Mobile/Recharge","Bachat/SIP","Anya"],exp:[],ef:0,efLog:[],hold:[],plan:null,rdone:{}};
+  var S={salaries:{},cats:[],types:null,catsV2:0,exp:[],ef:0,efLog:[],hold:[],plan:null,rdone:{}};
   try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&typeof p==="object"){for(var k in p)S[k]=p[k];}}}catch(e){}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+  (function(){
+    if(!S.catsV2){var used={},DEF=["Ration","Kiraya","Bijli/Paani","Petrol/Travel","Bachche/Padhai","Dawai","Bahar ka khana","Mobile/Recharge","Bachat/SIP","Anya"];
+      S.exp.forEach(function(e){used[e.cat]=1});
+      S.cats=S.cats.filter(function(c){return DEF.indexOf(c)<0||used[c]});S.catsV2=1;}
+    if(!Array.isArray(S.types)){S.types=[];S.hold.forEach(function(h){if(!S.types.some(function(t){return t.n===h.type}))S.types.push({n:h.type,debt:h.type==="Karz"})});}
+    save();
+  })();
   var d=new Date(),cur=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),editId=null;
   var $=function(i){return document.getElementById(i)};
   var MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  var COL={"Mutual Fund":"#2563eb","Stock":"#7c3aed","Savings Account":"#0f766e","Emergency Fund":"#f59e0b","Karz":"#e11d48"};
-  var ORDER=["Mutual Fund","Stock","Savings Account","Karz"];
+  var TP=["#2563eb","#7c3aed","#0f766e","#f59e0b","#0891b2","#65a30d","#db2777","#ea580c"];
+  var selCat="",selType="",catEditing=false,typeEditing=false;
+  function pad(n){return String(n).padStart(2,"0")}
+  function isoOf(t){return t.getFullYear()+"-"+pad(t.getMonth()+1)+"-"+pad(t.getDate())}
+  function fmt(iso){var a=iso.split("-");return (+a[2])+" "+MN[+a[1]-1]}
+  function tinfo(n){return S.types.filter(function(t){return t.n===n})[0]}
+  function isDebt(n){var t=tinfo(n);return t?!!t.debt:n==="Karz"}
+  function tcol(n){if(isDebt(n))return "#e11d48";var k=0,i=0;S.types.forEach(function(t){if(t.debt)return;if(t.n===n)k=i;i++});return TP[k%TP.length]}
+  function chipHtml(list,sel,editing,a,del,cls){return list.map(function(n){return '<button class="chip '+cls+(n===sel?' on':'')+'" '+a+'="'+esc(n)+'">'+esc(n)+(editing?'<i '+del+'="'+esc(n)+'">×</i>':'')+'</button>'}).join("")}
+  function renderCatChips(){
+    if(S.cats.indexOf(selCat)<0)selCat=S.cats[0]||"";
+    $("catChips").innerHTML=S.cats.length?chipHtml(S.cats,selCat,catEditing,"data-c","data-dc",""):'<p class="empty">Pehle apni category banao.</p>';
+    $("catEdit").textContent=catEditing?"Done":"Edit";$("catEdit").classList.toggle("hid",!S.cats.length);
+  }
+  function renderTypeChips(){
+    var names=S.types.map(function(t){return t.n});
+    if(names.indexOf(selType)<0)selType=names[0]||"";
+    $("typeChips").innerHTML=names.length?S.types.map(function(t){return '<button class="chip blue'+(t.n===selType?' on':'')+'" data-t="'+esc(t.n)+'">'+esc(t.n)+(t.debt?' (karz)':'')+(typeEditing?'<i data-dt="'+esc(t.n)+'">×</i>':'')+'</button>'}).join(""):'<p class="empty">Pehle apni type banao.</p>';
+    $("typeEdit").textContent=typeEditing?"Done":"Edit";$("typeEdit").classList.toggle("hid",!names.length);
+  }
   function inr(n){return (n<0?"-":"")+"₹"+Math.round(Math.abs(n)).toLocaleString("en-IN")}
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function today(){var t=new Date();return t.getDate()+" "+MN[t.getMonth()]}
@@ -204,6 +243,8 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
     var a=cur.split("-");$("mlabel").textContent=MN[+a[1]-1]+" "+a[0];
     var sal=S.salaries[cur]||0;$("sal").value=sal||"";
     var items=S.exp.filter(function(e){return e.m===cur});
+    function ek(e){return e.iso||(isNaN(+e.id)?"0":isoOf(new Date(+e.id)))}
+    items.sort(function(a,b){return ek(a)<ek(b)?1:ek(a)>ek(b)?-1:(a.id<b.id?1:-1)});
     var spent=sum(items,function(e){return e.amt});
     var avail=sal,left=avail-spent;
     $("left").textContent=inr(left);
@@ -213,33 +254,31 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
     var al=$("alert");
     if(left<0){al.classList.remove("hid");al.textContent="Budget "+inr(-left)+" se zyada ho gaya.";}
     else al.classList.add("hid");
-    var cv=$("cat").value;
-    $("cat").innerHTML=S.cats.map(function(c){return "<option>"+esc(c)+"</option>"}).join("");
-    if(S.cats.indexOf(cv)>-1)$("cat").value=cv;
+    renderCatChips();
     var tot={};items.forEach(function(e){tot[e.cat]=(tot[e.cat]||0)+e.amt});
     var keys=Object.keys(tot).sort(function(x,y){return tot[y]-tot[x]});
     $("cats").innerHTML=keys.length?keys.map(function(c){
       var w=spent?tot[c]/spent*100:0;
       return '<div class="cat"><div class="t"><span>'+esc(c)+'</span><b>'+inr(tot[c])+'</b></div><div class="bar"><i style="width:'+w+'%"></i></div></div>'}).join(""):'<p class="empty">Abhi koi kharcha nahi.</p>';
-    $("list").innerHTML=items.length?items.slice().reverse().map(function(e){
-      return '<div class="ex"><div><b>'+esc(e.cat)+'</b><small>'+esc(e.note||"")+' '+esc(e.d)+'</small></div><div class="r"><b>'+inr(e.amt)+'</b><button data-id="'+e.id+'" aria-label="Delete">×</button></div></div>'}).join(""):'<p class="empty">Upar se pehla kharcha add karo.</p>';
+    $("list").innerHTML=items.length?items.map(function(e){
+      return '<div class="ex"><div><b>'+esc(e.cat)+'</b><small>'+esc(e.note||"")+' '+esc(e.iso?fmt(e.iso):e.d)+'</small></div><div class="r"><b>'+inr(e.amt)+'</b><button data-id="'+e.id+'" aria-label="Delete">×</button></div></div>'}).join(""):'<p class="empty">Upar se pehla kharcha add karo.</p>';
   }
 
   function renderNet(){
-    var assets=S.hold.filter(function(h){return h.type!=="Karz"}),debts=S.hold.filter(function(h){return h.type==="Karz"});
+    var assets=S.hold.filter(function(h){return !isDebt(h.type)}),debts=S.hold.filter(function(h){return isDebt(h.type)});
     var A=sum(assets,function(h){return h.val}),D=sum(debts,function(h){return h.val});
     $("nw").textContent=inr(A-D);$("nwA").textContent="Assets "+inr(A);$("nwD").textContent=D?"Karz "+inr(D):"";
     var by={};assets.forEach(function(h){by[h.type]=(by[h.type]||0)+h.val});
-    var types=["Mutual Fund","Stock","Savings Account"].filter(function(t){return by[t]>0});
-    $("seg").innerHTML=types.map(function(t){return '<i style="width:'+(by[t]/A*100)+'%;background:'+COL[t]+'"></i>'}).join("");
-    $("leg").innerHTML=types.length?types.map(function(t){return '<span style="--c:'+COL[t]+'">'+t+' '+Math.round(by[t]/A*100)+'%</span>'}).join(""):'<span style="--c:#cbd5e1">Abhi kuch add nahi hua</span>';
+    var types=S.types.filter(function(t){return !t.debt&&by[t.n]>0}).map(function(t){return t.n});
+    $("seg").innerHTML=types.map(function(t){return '<i style="width:'+(by[t]/A*100)+'%;background:'+tcol(t)+'"></i>'}).join("");
+    $("leg").innerHTML=types.length?types.map(function(t){return '<span style="--c:'+tcol(t)+'">'+esc(t)+' '+Math.round(by[t]/A*100)+'%</span>'}).join(""):'<span style="--c:#cbd5e1">Abhi kuch add nahi hua</span>';
     var html="";
-    ORDER.forEach(function(t){
+    S.types.map(function(x){return x.n}).forEach(function(t){
       var it=S.hold.filter(function(h){return h.type===t});if(!it.length)return;
-      html+='<div class="gh" style="--c:'+COL[t]+'"><span>'+t+'</span><span>'+inr(sum(it,function(h){return h.val}))+'</span></div>';
+      html+='<div class="gh" style="--c:'+tcol(t)+'"><span>'+esc(t)+'</span><span>'+inr(sum(it,function(h){return h.val}))+'</span></div>';
       it.forEach(function(h){
         var sub=esc(h.d||"");
-        if(h.inv>0&&(t==="Mutual Fund"||t==="Stock")){var g=h.val-h.inv,pc=g/h.inv*100;sub='Lagaya '+inr(h.inv)+' &nbsp;<span class="'+(g>=0?"pos":"neg")+'">'+(g>=0?"+":"")+inr(g)+' ('+pc.toFixed(1)+'%)</span>'}
+        if(h.inv>0&&!isDebt(t)){var g=h.val-h.inv,pc=g/h.inv*100;sub='Lagaya '+inr(h.inv)+' &nbsp;<span class="'+(g>=0?"pos":"neg")+'">'+(g>=0?"+":"")+inr(g)+' ('+pc.toFixed(1)+'%)</span>'}
         html+='<div class="ex tap" data-edit="'+h.id+'"><div><b>'+esc(h.name)+'</b><small>'+sub+'</small></div><div class="r"><b>'+inr(h.val)+'</b><button data-del="'+h.id+'" aria-label="Delete">×</button></div></div>';
       });
     });
@@ -284,7 +323,7 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
     var names=Object.keys(tot).sort(function(a,b){return tot[b]-tot[a]}),grand=sum(names,function(n){return tot[n]});
     $("finals").innerHTML=names.map(function(n,k){var done=inv[n]||0;return '<div class="fin"><div class="t"><span>'+esc(n)+'</span><b>'+inr(tot[n])+'</b></div><div class="bar"><i style="width:'+(tot[n]?Math.min(100,done/tot[n]*100):0)+'%;background:'+PC[k%PC.length]+'"></i></div><small>Ab tak '+inr(done)+'</small></div>'}).join("")+'<div class="tot"><span>Total planned capital</span><b>'+inr(grand)+'</b></div>';
   }
-  function render(){renderBudget();renderNet();renderPlan();}
+  function render(){renderBudget();renderNet();renderTypeChips();renderPlan();}
 
   var PG=["pgB","pgN","pgR"],TB=["tB","tN","tR"];
   function tab(n){PG.forEach(function(id,j){$(id).classList.toggle("hid",j!==n);$(TB[j]).classList.toggle("on",j===n)});window.scrollTo(0,0);}
@@ -292,30 +331,53 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
   $("prev").onclick=function(){cur=shift(cur,-1);render()};
   $("next").onclick=function(){cur=shift(cur,1);render()};
   $("saveSal").onclick=function(){var v=parseFloat($("sal").value);if(!(v>=0))return;S.salaries[cur]=v;save();render();};
-  $("newCatBtn").onclick=function(){$("newCatRow").classList.toggle("hid");$("newCat").focus();};
-  $("addCat").onclick=function(){
+    $("addCat").onclick=function(){
     var n=$("newCat").value.trim();if(!n)return;
     var ex=S.cats.filter(function(c){return c.toLowerCase()===n.toLowerCase()})[0];
     if(!ex){S.cats.push(n);ex=n;}
-    save();render();$("cat").value=ex;$("newCat").value="";$("newCatRow").classList.add("hid");
+    selCat=ex;save();render();$("newCat").value="";
+  };
+  $("eDate").value=isoOf(new Date());
+  $("catEdit").onclick=function(){catEditing=!catEditing;renderCatChips();};
+  $("catChips").onclick=function(e){
+    var t=e.target,dc=t.getAttribute("data-dc");
+    if(dc!==null){if(confirm('"'+dc+'" category hata dein? Purane kharche waise hi rahenge.')){S.cats=S.cats.filter(function(c){return c!==dc});save();renderCatChips();}return;}
+    var c=t.closest&&t.closest("[data-c]");if(c){selCat=c.getAttribute("data-c");renderCatChips();}
   };
   $("addExp").onclick=function(){
     var v=parseFloat($("amt").value);if(!(v>0)){$("amt").focus();return;}
-    S.exp.push({id:Date.now()+"",m:cur,cat:$("cat").value,amt:v,note:$("note").value.trim(),d:today()});
-    $("amt").value="";$("note").value="";save();render();
+    if(!selCat){$("newCat").focus();return;}
+    var dt=$("eDate").value||isoOf(new Date());
+    S.exp.push({id:Date.now()+"",m:dt.slice(0,7),iso:dt,cat:selCat,amt:v,note:$("note").value.trim(),d:fmt(dt)});
+    cur=dt.slice(0,7);
+    $("amt").value="";$("note").value="";$("eDate").value=isoOf(new Date());save();render();
   };
   $("pgB").onclick=function(e){
     var t=e.target,id=t.getAttribute&&t.getAttribute("data-id");
     if(id){S.exp=S.exp.filter(function(x){return x.id!==id});save();render();}
   };
-  function invShow(){$("invBox").classList.toggle("hid",["Mutual Fund","Stock"].indexOf($("hType").value)<0)}
-  $("hType").onchange=invShow;
+  function invShow(){}
+  $("typeEdit").onclick=function(){typeEditing=!typeEditing;renderTypeChips();};
+  $("typeChips").onclick=function(e){
+    var t=e.target,dt=t.getAttribute("data-dt");
+    if(dt!==null){
+      if(S.hold.some(function(h){return h.type===dt})){alert("Is type me holdings hain. Pehle unhe hatao ya type badlo.");return;}
+      if(confirm('"'+dt+'" type hata dein?')){S.types=S.types.filter(function(x){return x.n!==dt});save();renderTypeChips();}return;}
+    var c=t.closest&&t.closest("[data-t]");if(c){selType=c.getAttribute("data-t");renderTypeChips();}
+  };
+  $("addType").onclick=function(){
+    var n=$("newType").value.trim();if(!n)return;
+    var ex=S.types.filter(function(x){return x.n.toLowerCase()===n.toLowerCase()})[0];
+    if(!ex){ex={n:n,debt:$("newDebt").checked};S.types.push(ex);}
+    selType=ex.n;$("newType").value="";$("newDebt").checked=false;save();renderTypeChips();renderNet();
+  };
   function resetForm(){editId=null;$("hName").value="";$("hVal").value="";$("hInv").value="";$("fTitle").textContent="Holding add karo";$("hSave").textContent="Add karo";$("hCancel").classList.add("hid");invShow();}
   $("hCancel").onclick=resetForm;
   $("hSave").onclick=function(){
     var n=$("hName").value.trim(),v=parseFloat($("hVal").value),i=parseFloat($("hInv").value)||0;
+    if(!selType){$("newType").focus();return;}
     if(!n||!(v>=0)){(n?$("hVal"):$("hName")).focus();return;}
-    var o={type:$("hType").value,name:n,val:v,inv:i,d:"Update: "+today()};
+    var o={type:selType,name:n,val:v,inv:i,d:"Update: "+today()};
     if(editId){S.hold=S.hold.map(function(h){return h.id===editId?Object.assign({id:editId},o):h});}
     else{o.id=Date.now()+"";S.hold.push(o);}
     save();resetForm();render();
@@ -325,7 +387,7 @@ nav button.on{background:#e6f4f1;color:var(--acc)}
     if(del){S.hold=S.hold.filter(function(h){return h.id!==del});if(editId===del)resetForm();save();render();return;}
     var row=t.closest&&t.closest("[data-edit]");if(!row)return;
     var h=S.hold.filter(function(x){return x.id===row.getAttribute("data-edit")})[0];if(!h)return;
-    editId=h.id;$("hType").value=h.type;$("hName").value=h.name;$("hVal").value=h.val;$("hInv").value=h.inv||"";
+    editId=h.id;selType=h.type;renderTypeChips();$("hName").value=h.name;$("hVal").value=h.val;$("hInv").value=h.inv||"";
     $("fTitle").textContent="Value update karo";$("hSave").textContent="Update karo";$("hCancel").classList.remove("hid");invShow();
     $("hName").scrollIntoView({behavior:"smooth",block:"center"});
   };
